@@ -7002,13 +7002,17 @@ pub(crate) async fn read_modelspec_internal(
     let extra_model_paths = config.extra_model_paths.clone();
     drop(config);
 
-    let path = resolve_model_path(
-        &comfyui_path,
-        extra_model_paths.as_deref(),
-        category,
-        filename,
-    )
-    .ok_or_else(|| AppError::Other(format!("File not found: {}", filename)))?;
+    // ComfyUI merges `diffusion_models`/`unet` and `text_encoders`/`clip` into
+    // single picker lists, so metadata lookups must search both aliases.
+    let categories: &[&str] = match category {
+        "diffusion_models" => &["diffusion_models", "unet"],
+        "text_encoders" => &["text_encoders", "clip"],
+        _ => std::slice::from_ref(&category),
+    };
+    let path = categories
+        .iter()
+        .find_map(|c| resolve_model_path(&comfyui_path, extra_model_paths.as_deref(), c, filename))
+        .ok_or_else(|| AppError::Other(format!("File not found: {}", filename)))?;
 
     // GGUF files have no safetensors header, but filename heuristics, sidecar
     // metadata, and hash lookups still apply. Without them a GGUF diffusion
@@ -7313,10 +7317,10 @@ pub(crate) async fn detect_model_kind_internal(
         return Ok(None);
     }
 
-    let categories: &[&str] = if category == "text_encoders" {
-        &["text_encoders", "clip"]
-    } else {
-        std::slice::from_ref(&category)
+    let categories: &[&str] = match category {
+        "diffusion_models" => &["diffusion_models", "unet"],
+        "text_encoders" => &["text_encoders", "clip"],
+        _ => std::slice::from_ref(&category),
     };
     let Some(path) = categories
         .iter()
