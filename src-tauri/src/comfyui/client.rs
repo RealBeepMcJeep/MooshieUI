@@ -1655,7 +1655,7 @@ impl AppState {
         &self,
         worker_id: Option<u32>,
     ) -> Result<Vec<String>, AppError> {
-        let val = self.api_get_for_worker(worker_id, "/embeddings").await?;
+        let val = self.api_get_for_worker(worker_id, "/api/embeddings").await?;
         let embeddings: Vec<String> = serde_json::from_value(val)?;
         Ok(embeddings)
     }
